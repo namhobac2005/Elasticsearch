@@ -6,7 +6,7 @@
 
 ```
 .
-├── app.py               # Giao diện Streamlit (chế độ dữ liệu mẫu + Elasticsearch)
+├── app.py               # Giao diện tìm kiếm Streamlit (truy vấn Elasticsearch)
 ├── prepare_data.py      # Lấy mẫu 10k/100k/500k và nạp vào Elasticsearch
 ├── load_postgres.py     # Nạp cùng dữ liệu vào PostgreSQL (tsvector + GIN, chỉ mục BM25)
 ├── benchmark.py         # Đo độ trễ/QPS: ES vs PostgreSQL FTS (tsvector+GIN) vs BM25 (pg_search)
@@ -38,15 +38,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Thử giao diện ngay (chưa cần dữ liệu)
-
-```bash
-streamlit run app.py
-```
-
-Mặc định ứng dụng dùng 12 bài mẫu. Bước này chỉ để kiểm tra giao diện.
-
-### 3. Tải dữ liệu
+### 2. Tải dữ liệu
 
 Tải `arxiv-metadata-oai-snapshot.json` từ
 [Kaggle: arXiv Dataset](https://www.kaggle.com/datasets/Cornell-University/arxiv/data?select=arxiv-metadata-oai-snapshot.json)
@@ -56,7 +48,7 @@ và đặt vào thư mục `data/`. Hoặc dùng Kaggle CLI:
 kaggle datasets download -d Cornell-University/arxiv --unzip -p data
 ```
 
-### 4. Lấy mẫu các tập con
+### 3. Lấy mẫu các tập con
 
 ```bash
 python prepare_data.py sample --src data/arxiv-metadata-oai-snapshot.json --sizes 10000 100000 500000
@@ -65,7 +57,7 @@ mkdir -p data && mv arxiv_*.jsonl data/      # Windows: move arxiv_*.jsonl data\
 
 Các tập con lồng nhau (tập 10k nằm trong 100k, 100k nằm trong 500k) và lặp lại được, nên so sánh giữa các mức dữ liệu là công bằng. Có thể thêm `--min-year 2000` nếu muốn bỏ bài cũ.
 
-### 5. Chạy Elasticsearch và nạp dữ liệu
+### 4. Chạy Elasticsearch và nạp dữ liệu
 
 ```bash
 docker compose up -d
@@ -77,15 +69,17 @@ Script in ra thời gian nạp, tốc độ (bản ghi/giây), số bản ghi l�
 
 Kiểm tra nhanh: mở <http://localhost:9200/arxiv/_count>.
 
-### 6. Mở giao diện với dữ liệu thật
+### 5. Mở giao diện tìm kiếm
 
 ```bash
 streamlit run app.py
 ```
 
-Chọn **Elasticsearch** ở thanh bên (địa chỉ `http://localhost:9200`, index `arxiv`). Có thể đổi địa chỉ mặc định bằng biến môi trường `ES_URL`.
+Giao diện cần Elasticsearch đang chạy và index đã nạp dữ liệu (bước 4); nếu chưa có, trang chỉ hiện thông báo lỗi kết nối. Mặc định kết nối `http://localhost:9200`, index `arxiv`; đổi trong mục **Kết nối Elasticsearch** ở thanh bên, hoặc đặt địa chỉ mặc định bằng biến môi trường `ES_URL`.
 
-### 7. Baseline PostgreSQL và đo hiệu năng
+Thanh bên có bộ lọc lĩnh vực, khoảng năm, bật/tắt chịu lỗi gõ (fuzzy), trọng số tiêu đề và số kết quả mỗi trang. Kết quả được phân trang; Elasticsearch chỉ cho xem 10.000 kết quả đầu (`index.max_result_window`).
+
+### 6. Baseline PostgreSQL và đo hiệu năng
 
 Hướng dẫn chạy đầy đủ từng bước cho Windows / macOS / Linux: [BENCHMARK.md](BENCHMARK.md). Kết quả và phân tích: [report/report.md](report/report.md).
 
@@ -141,7 +135,7 @@ Thư mục `results/` không đưa lên git. Bản chép toàn bộ kết quả 
 
 ES và PostgreSQL cùng bị giới hạn 4 CPU / 6 GB RAM trong `docker-compose.yml`; PostgreSQL đặt `shared_buffers` = 25% RAM. Nên để cùng một người (hoặc cùng tiêu chí) gán nhãn cho mọi hệ thống, và ghi rõ tiêu chí trong báo cáo.
 
-### 8. Kibana (tùy chọn)
+### 7. Kibana (tùy chọn)
 
 ```bash
 docker compose --profile tools up -d
